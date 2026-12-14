@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#6b442d">
+  <title>SmartAttend | Admin Dashboard</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
+</head>
+<body class="admin-body">
+  <header class="topbar">
+    <a class="brand" href="./"><span class="brand-mark">SA</span><span>Smart<span>Attend</span></span></a>
+    <div class="top-actions"><span id="admin-email" class="muted small"></span><button id="logout-btn" class="btn btn-outline hidden">Log out</button></div>
+  </header>
+
+  <main class="admin-wrap">
+    <section id="login-view" class="login-wrap">
+      <div class="login-copy">
+        <div class="eyebrow">ADMINISTRATOR PORTAL</div>
+        <h1>Welcome<br><em>back.</em></h1>
+        <p>Sign in to create lecture sessions and manage student attendance.</p>
+      </div>
+      <form id="login-form" class="panel login-panel">
+        <h2>Admin sign in</h2>
+        <p class="muted">Use your administrator email and password.</p>
+        <label for="email">Email address</label>
+        <input id="email" type="email" autocomplete="username" placeholder="admin@example.com" required>
+        <label for="password">Password</label>
+        <input id="password" type="password" autocomplete="current-password" placeholder="Your password" required>
+        <button class="btn btn-primary full" type="submit">Sign in <span>→</span></button>
+        <div id="login-feedback" class="feedback hidden" role="status"></div>
+      </form>
+    </section>
+
+    <section id="dashboard-view" class="hidden">
+      <div class="dashboard-heading">
+        <div><div class="eyebrow">OVERVIEW</div><h1>Admin <em>dashboard</em></h1><p class="muted">Create a session, share its QR code and monitor attendance.</p></div>
+        <button id="refresh-btn" class="btn btn-outline">↻ Refresh</button>
+      </div>
+
+      <div class="stats-grid">
+        <article class="stat-card"><span>Sessions created</span><strong id="stat-sessions">0</strong><small>All your sessions</small></article>
+        <article class="stat-card"><span>Students registered</span><strong id="stat-students">0</strong><small>Unique index numbers</small></article>
+        <article class="stat-card"><span>Attendance records</span><strong id="stat-attendance">0</strong><small>Across all sessions</small></article>
+      </div>
+
+      <section class="panel records-panel roster-panel">
+        <div class="section-title"><div><div class="eyebrow">APPROVED STUDENT REGISTER</div><h2>Manage eligible students</h2></div></div>
+        <p class="muted roster-intro">Only students listed here can submit attendance. Add one student at a time or upload a CSV file containing the approved names and index numbers.</p>
+        <div class="roster-grid">
+          <form id="student-add-form" class="roster-form">
+            <div class="two-col">
+              <div><label for="roster-name">Student full name</label><input id="roster-name" placeholder="Enter full name" maxlength="100" required></div>
+              <div><label for="roster-index">Index number</label><input id="roster-index" placeholder="e.g. 12345678" maxlength="40" required></div>
+            </div>
+            <button class="btn btn-primary" type="submit">Add approved student</button>
+          </form>
+          <div class="roster-upload">
+            <label for="roster-file">Upload student list (CSV)</label>
+            <input id="roster-file" type="file" accept=".csv,text/csv">
+            <p class="helper">CSV columns: <strong>full_name,index_number</strong>. A sample file is included in the ZIP.</p>
+            <button id="upload-roster" class="btn btn-outline" type="button">Upload CSV register</button>
+          </div>
+        </div>
+        <div id="roster-feedback" class="feedback hidden" role="status"></div>
+      </section>
+
+      <div class="dashboard-grid">
+        <section class="panel create-panel">
+          <div class="section-title"><div><div class="eyebrow">NEW SESSION</div><h2>Create attendance</h2></div><span class="icon-bubble">＋</span></div>
+          <form id="session-form">
+            <label for="class-name">Class / programme</label>
+            <input id="class-name" placeholder="e.g. Cybersecurity and Digital Forensics (CSDF)" required maxlength="150">
+            <div class="two-col">
+              <div><label for="lecturer-name">Lecturer name</label><input id="lecturer-name" placeholder="e.g. Mr. Mensah" required maxlength="100"></div>
+              <div><label for="topic">Lecture topic <small>(optional)</small></label><input id="topic" placeholder="e.g. Introduction to Cybersecurity" maxlength="150"></div>
+            </div>
+            <div class="two-col">
+              <div><label for="session-date">Date</label><input id="session-date" type="date" required></div>
+              <div><label for="duration">Session duration</label><select id="duration"><option value="60">1 hour</option><option value="90">1 hour 30 minutes</option><option value="120" selected>2 hours</option><option value="180">3 hours</option><option value="240">4 hours</option><option value="480">8 hours</option></select></div>
+            </div>
+            <button class="btn btn-primary full" type="submit">Generate QR session <span>→</span></button>
+            <div id="create-feedback" class="feedback hidden" role="status"></div>
+          </form>
+        </section>
+
+        <section class="panel qr-panel">
+          <div class="eyebrow">SESSION QR CODE</div>
+          <h2>Display in lecture hall</h2>
+          <div id="qr-placeholder" class="qr-placeholder"><span>▦</span><p>Your session QR code will appear here.</p></div>
+          <div id="qr-result" class="hidden">
+            <canvas id="qr-canvas"></canvas>
+            <div id="qr-session-title" class="qr-title"></div>
+            <div id="qr-expiry" class="muted small"></div>
+            <div class="qr-actions"><button id="download-qr" class="btn btn-primary">Download QR</button><button id="copy-link" class="btn btn-outline">Copy link</button></div>
+            <p class="helper">Display this QR code in the lecture hall for students to scan. Avoid posting it in class group chats. The session must remain open while attendance is being taken.</p>
+          </div>
+        </section>
+      </div>
+
+      <section id="pin-panel" class="panel records-panel hidden">
+        <div class="section-title">
+          <div><div class="eyebrow">PRIVATE STUDENT PIN LIST</div><h2 id="pin-session-title">Distribute PINs in person</h2></div>
+          <div class="qr-actions"><button id="regenerate-pins" class="btn btn-outline" type="button">Generate / replace PINs</button><button id="print-pins" class="btn btn-primary" type="button">Print PIN list</button></div>
+        </div>
+        <p class="helper">Generate one unique six-digit PIN for every registered student. Print this list and hand each student only their own PIN. Keep the full list private. Generating again invalidates the previous PINs for this session.</p>
+        <div class="table-wrap"><table><thead><tr><th>Student name</th><th>Index number</th><th>Personal PIN</th><th>Distribution</th></tr></thead><tbody id="pins-table"><tr><td colspan="4" class="empty-cell">Create a session to generate PINs.</td></tr></tbody></table></div>
+        <div id="pins-feedback" class="feedback hidden" role="status"></div>
+      </section>
+
+      <section class="panel records-panel">
+        <div class="section-title"><div><div class="eyebrow">SESSION MANAGEMENT</div><h2>Attendance sessions</h2></div></div>
+        <div class="table-wrap"><table><thead><tr><th>Class / topic</th><th>Lecturer</th><th>Date</th><th>Status</th><th>Records</th><th>Actions</th></tr></thead><tbody id="sessions-table"><tr><td colspan="6" class="empty-cell">Loading sessions…</td></tr></tbody></table></div>
+      </section>
+
+      <section id="records-section" class="panel records-panel hidden">
+        <div class="section-title"><div><div class="eyebrow">SESSION REGISTER</div><h2 id="records-title">Attendance records</h2></div><button id="export-btn" class="btn btn-outline">Export CSV ↓</button></div>
+        <div class="table-wrap"><table><thead><tr><th>Student name</th><th>Index number</th><th>Time recorded</th></tr></thead><tbody id="records-table"></tbody></table></div>
+      </section>
+    </section>
+  </main>
+  <footer>SmartAttend <span>•</span> Administrator dashboard</footer>
+  <script src="config.js"></script>
+  <script src="admin.js"></script>
+</body>
+</html>
