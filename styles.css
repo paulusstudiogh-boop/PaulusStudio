@@ -10,3 +10,5 @@
 
 .pin-code{display:inline-block;font-size:16px;letter-spacing:2px;color:var(--brown-dark);background:#f6eadb;padding:7px 10px;border-radius:7px}.qr-actions{flex-wrap:wrap}
 @media print{body.print-pins{background:#fff}body.print-pins> *{visibility:hidden}body.print-pins #pin-panel{display:block!important;visibility:visible;position:absolute;left:0;top:0;width:100%;margin:0;padding:12px;border:0;box-shadow:none;background:#fff}body.print-pins #pin-panel *{visibility:visible}body.print-pins #pin-panel .qr-actions,body.print-pins #pin-panel .helper,body.print-pins #pins-feedback{display:none!important}body.print-pins #pin-panel table{white-space:normal}body.print-pins #pin-panel th,body.print-pins #pin-panel td{font-size:11px;padding:9px;border-bottom:1px solid #ddd}body.print-pins #pin-panel .pin-code{background:#eee;color:#000}}
+
+.qr-code-host{display:flex;justify-content:center;align-items:center;min-height:240px}.qr-code-host canvas{display:block;max-width:100%;height:auto!important;border:10px solid white;border-radius:10px;box-shadow:0 5px 20px #3f2b2015}

@@ -155,31 +155,130 @@
   }
 
   $("session-form").addEventListener("submit", async e => {
-    e.preventDefault(); hide("create-feedback");
-    const className = $("class-name").value.trim(), lecturer = $("lecturer-name").value.trim();
-    const date = $("session-date").value, duration = Number($("duration").value);
-    if (!className || !lecturer || !date) return;
-    const token = crypto.randomUUID();
-    const expires = new Date(Date.now() + duration * 60000).toISOString();
-    const { data, error } = await db.from("attendance_sessions").insert({
-      class_name: className, lecturer_name: lecturer, topic: $("topic").value.trim() || null,
-      session_date: date, expires_at: expires, token, created_by: currentUser.id, is_open: true
-    }).select().single();
-    if (error) { feedback("create-feedback", error.message, "error"); return; }
-    $("session-form").reset(); $("session-date").value = localDate(); $("duration").value = "120";
-    feedback("create-feedback", "Attendance session created. Generate and physically distribute each student's personal PIN before check-in.", "success");
-    await renderQr(data);
-    await showPinPanel(data, true);
-    await loadDashboard();
+    e.preventDefault();
+    hide("create-feedback");
+
+    const submitButton = $("session-form").querySelector('button[type="submit"]');
+    const className = $("class-name").value.trim();
+    const lecturer = $("lecturer-name").value.trim();
+    const date = $("session-date").value;
+    const duration = Number($("duration").value);
+
+    if (!className || !lecturer || !date || !Number.isFinite(duration) || duration <= 0) {
+      feedback("create-feedback", "Complete the class, lecturer, date and duration fields.", "error");
+      return;
+    }
+
+    submitButton.disabled = true;
+    submitButton.textContent = "Creating session…";
+
+    try {
+      const token = crypto.randomUUID();
+      const expires = new Date(Date.now() + duration * 60000).toISOString();
+
+      const { data, error } = await db.from("attendance_sessions").insert({
+        class_name: className,
+        lecturer_name: lecturer,
+        topic: $("topic").value.trim() || null,
+        session_date: date,
+        expires_at: expires,
+        token,
+        created_by: currentUser.id,
+        is_open: true
+      }).select().single();
+
+      if (error) throw error;
+
+      $("session-form").reset();
+      $("session-date").value = localDate();
+      $("duration").value = "120";
+      selectedSession = data;
+
+      try {
+        await renderQr(data);
+        feedback("create-feedback", "Lecture session created and QR code generated. Next, open the PIN section and click Generate student PINs.", "success");
+      } catch (qrError) {
+        console.error("QR generation failed:", qrError);
+        $("qr-result").classList.add("hidden");
+        $("qr-placeholder").classList.remove("hidden");
+        $("qr-placeholder").innerHTML = "<span>!</span><p>The session was created, but the QR code could not be generated. Check your internet connection and reload the dashboard, then use the QR button in the session list.</p>";
+        feedback("create-feedback", "The lecture session was saved, but the QR code library could not load. Reload the page and use the QR button beside this session. Details: " + (qrError.message || "QR library unavailable."), "error");
+      }
+
+      // Show the PIN section, but wait for the lecturer to click its button.
+      await showPinPanel(data, false);
+      await loadDashboard();
+    } catch (err) {
+      console.error("Session creation failed:", err);
+      feedback("create-feedback", err.message || "The session could not be created. Check your Supabase connection and try again.", "error");
+    } finally {
+      submitButton.disabled = false;
+      submitButton.innerHTML = 'Generate QR session <span>→</span>';
+    }
   });
+
+  async function loadQrLibrary() {
+    if (window.QRCode && typeof window.QRCode === "function") return window.QRCode;
+
+    const sources = [
+      "https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js",
+      "https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"
+    ];
+
+    for (const src of sources) {
+      try {
+        await new Promise((resolve, reject) => {
+          const script = document.createElement("script");
+          script.src = src;
+          script.async = true;
+          script.onload = resolve;
+          script.onerror = () => {
+            script.remove();
+            reject(new Error("Could not load QR library from " + src));
+          };
+          document.head.appendChild(script);
+        });
+        if (window.QRCode && typeof window.QRCode === "function") return window.QRCode;
+      } catch (error) {
+        console.warn(error.message);
+      }
+    }
+
+    throw new Error("The QR code library could not be loaded from either source. Check the internet connection, then reload the admin page.");
+  }
 
   async function renderQr(session) {
     selectedSession = session;
-    latestLink = `${location.origin}${location.pathname.replace(/admin\.html$/, "")}?session=${encodeURIComponent(session.id)}&token=${encodeURIComponent(session.token)}`;
-    $("qr-placeholder").classList.add("hidden"); $("qr-result").classList.remove("hidden");
+
+    // The site is deployed at the domain root. Always send students to the
+    // student homepage, never to the administrator page.
+    const studentUrl = new URL("/", window.location.origin);
+    studentUrl.searchParams.set("session", session.id);
+    studentUrl.searchParams.set("token", session.token);
+    latestLink = studentUrl.toString();
+
+    $("qr-placeholder").classList.add("hidden");
+    $("qr-result").classList.remove("hidden");
     $("qr-session-title").textContent = `${session.class_name} • ${session.lecturer_name}`;
     $("qr-expiry").textContent = `Valid until ${new Date(session.expires_at).toLocaleString()}`;
-    await QRCode.toCanvas($("qr-canvas"), latestLink, {width:240, margin:2, color:{dark:"#3f2b20", light:"#ffffff"}});
+
+    const QRCodeLibrary = await loadQrLibrary();
+    const host = $("qr-canvas");
+    host.innerHTML = "";
+
+    // qrcodejs uses a constructor, not QRCode.toCanvas().
+    new QRCodeLibrary(host, {
+      text: latestLink,
+      width: 240,
+      height: 240,
+      colorDark: "#3f2b20",
+      colorLight: "#ffffff",
+      correctLevel: QRCodeLibrary.CorrectLevel ? QRCodeLibrary.CorrectLevel.M : 1
+    });
+
+    if (!host.querySelector("canvas")) {
+      throw new Error("The QR library loaded, but it did not create a QR canvas.");
+    }
   }
   async function showQrForSession(id, sessions) {
     const s = sessions.find(x => x.id === id);
@@ -191,7 +290,15 @@
     $("qr-result").scrollIntoView({behavior:"smooth", block:"center"});
   }
   $("download-qr").addEventListener("click", () => {
-    const a = document.createElement("a"); a.download = "SmartAttend-session-QR.png"; a.href = $("qr-canvas").toDataURL("image/png"); a.click();
+    const canvas = $("qr-canvas").querySelector("canvas");
+    if (!canvas) {
+      feedback("create-feedback", "Generate the QR code before downloading it.", "error");
+      return;
+    }
+    const a = document.createElement("a");
+    a.download = "SmartAttend-session-QR.png";
+    a.href = canvas.toDataURL("image/png");
+    a.click();
   });
   $("copy-link").addEventListener("click", async () => {
     try { await navigator.clipboard.writeText(latestLink); $("copy-link").textContent = "Copied!"; setTimeout(() => $("copy-link").textContent = "Copy link", 1600); }
@@ -202,7 +309,9 @@
     selectedSession = session;
     $("pin-panel").classList.remove("hidden");
     $("pin-session-title").textContent = `${session.class_name} — ${session.session_date}`;
-    $("pins-table").innerHTML = `<tr><td colspan="4" class="empty-cell">${generateNow ? "Generating individual PINs…" : "Click Generate / replace PINs to prepare this session's private PIN list."}</td></tr>`;
+    $("pins-table").innerHTML = `<tr><td colspan="4" class="empty-cell">Click “Generate student PINs” to create this session's private PIN list.</td></tr>`;
+    $("regenerate-pins").textContent = "Generate student PINs";
+    hide("pins-feedback");
     $("pin-panel").scrollIntoView({behavior:"smooth", block:"center"});
     if (generateNow) await generateStudentPins(session.id);
   }
@@ -213,7 +322,7 @@
     $("regenerate-pins").textContent = "Generating…";
     const { data, error } = await db.rpc("generate_student_pins", { p_session_id: sessionId });
     $("regenerate-pins").disabled = false;
-    $("regenerate-pins").textContent = "Generate / replace PINs";
+    $("regenerate-pins").textContent = "Generate student PINs";
     if (error) {
       $("pins-table").innerHTML = `<tr><td colspan="4" class="empty-cell">PINs could not be generated.</td></tr>`;
       feedback("pins-feedback", error.message || "Could not generate the student PINs.", "error");
@@ -225,12 +334,17 @@
       return;
     }
     $("pins-table").innerHTML = rows.map(r => `<tr><td>${esc(r.full_name)}</td><td>${esc(r.index_number)}</td><td><strong class="pin-code">${esc(r.pin_code)}</strong></td><td>Hand this PIN to this student only</td></tr>`).join("");
+    $("regenerate-pins").textContent = "Regenerate PINs";
     feedback("pins-feedback", `${rows.length} unique student PINs generated for this session. Print the list and give each student only their own PIN. These PINs are shown now and are not stored in readable form.`, "success");
   }
 
   $("regenerate-pins").addEventListener("click", async () => {
-    if (!selectedSession) return;
-    if (!confirm("Generate a new set of PINs? All previously generated PINs for this session will stop working.")) return;
+    if (!selectedSession) {
+      feedback("pins-feedback", "Create or select a lecture session first.", "error");
+      return;
+    }
+    const existingPins = $("pins-table").querySelector(".pin-code");
+    if (existingPins && !confirm("Generate a replacement set? Every PIN previously issued for this session will stop working.")) return;
     await generateStudentPins(selectedSession.id);
   });
 

@@ -67,10 +67,10 @@ Index numbers are stored in uppercase. They may contain letters, numbers, hyphen
 2. Upload or add the approved student list before taking attendance.
 3. Create a lecture session. The system generates one QR code and automatically generates one unique six-digit PIN for every approved student.
 4. The lecturer keeps the PIN list private, prints it from the dashboard and physically gives each student only their own PIN in the lecture hall. Display the QR code in the room rather than circulating it in group chats.
-5. Students scan the session QR code using their normal phone camera.
-6. Each student enters the exact registered name, index number and personal PIN received from the lecturer.
-7. The server checks the session, approved identity and PIN. A successful check-in consumes that PIN so it cannot be reused.
-8. The admin views attendance records, exports CSV and closes the session when finished.
+6. Students scan the session QR code using their normal phone camera.
+7. Each student enters the exact registered name, index number and personal PIN received from the lecturer.
+8. The server checks the session, approved identity and PIN. A successful check-in consumes that PIN so it cannot be reused.
+9. The admin views attendance records, exports CSV and closes the session when finished.
 
 ## Security and limitations
 - The approved register prevents arbitrary index numbers from being used, but a name and index number are not proof of who is holding the phone. A student who knows another student's details may still impersonate them. For stronger identity assurance, use authenticated student accounts or an institution-approved identity process.
@@ -86,6 +86,6 @@ Index numbers are stored in uppercase. They may contain letters, numbers, hyphen
 - `styles.css` – page styling
 - `config.js` – Supabase project URL and anon key
 - `app.js` – student identity, PIN validation and attendance submission
-- `admin.js` – admin login, roster import, sessions, QR, PIN generation/printing and records
+- `admin.js` – admin login, roster import, sessions, QR generation with CDN fallback, manual PIN generation/printing and records
 - `supabase_setup.sql` – database schema, policies and functions
 - `student_roster_template.csv` – template for the approved student list

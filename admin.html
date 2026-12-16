@@ -7,7 +7,6 @@
   <title>SmartAttend | Admin Dashboard</title>
   <link rel="stylesheet" href="styles.css">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
 </head>
 <body class="admin-body">
   <header class="topbar">
@@ -91,7 +90,7 @@
           <h2>Display in lecture hall</h2>
           <div id="qr-placeholder" class="qr-placeholder"><span>▦</span><p>Your session QR code will appear here.</p></div>
           <div id="qr-result" class="hidden">
-            <canvas id="qr-canvas"></canvas>
+            <div id="qr-canvas" class="qr-code-host" aria-label="Generated attendance QR code"></div>
             <div id="qr-session-title" class="qr-title"></div>
             <div id="qr-expiry" class="muted small"></div>
             <div class="qr-actions"><button id="download-qr" class="btn btn-primary">Download QR</button><button id="copy-link" class="btn btn-outline">Copy link</button></div>
@@ -103,7 +102,7 @@
       <section id="pin-panel" class="panel records-panel hidden">
         <div class="section-title">
           <div><div class="eyebrow">PRIVATE STUDENT PIN LIST</div><h2 id="pin-session-title">Distribute PINs in person</h2></div>
-          <div class="qr-actions"><button id="regenerate-pins" class="btn btn-outline" type="button">Generate / replace PINs</button><button id="print-pins" class="btn btn-primary" type="button">Print PIN list</button></div>
+          <div class="qr-actions"><button id="regenerate-pins" class="btn btn-outline" type="button">Generate student PINs</button><button id="print-pins" class="btn btn-primary" type="button">Print PIN list</button></div>
         </div>
         <p class="helper">Generate one unique six-digit PIN for every registered student. Print this list and hand each student only their own PIN. Keep the full list private. Generating again invalidates the previous PINs for this session.</p>
         <div class="table-wrap"><table><thead><tr><th>Student name</th><th>Index number</th><th>Personal PIN</th><th>Distribution</th></tr></thead><tbody id="pins-table"><tr><td colspan="4" class="empty-cell">Create a session to generate PINs.</td></tr></tbody></table></div>
